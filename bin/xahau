@@ -296,7 +296,40 @@ def reward_wait_seconds(acct):
     return max(0, (rt + REWARD_DELAY_SECONDS) - now)
 
 
-def build_claim(account, issuer=None):
+def build_claim(account, issuer=None, claim_currency=None):
+    """Build a ClaimReward.
+
+    Genesis/XAH reward (default): Issuer is the genesis account and the
+    account's RewardTime governs timing. IOU reward (IOURewardClaim
+    amendment): claim_currency is a (ccy, ccy_issuer) pair carried as
+    the ClaimCurrency Issue object; the tx Issuer is the reward
+    PROGRAMME account whose Hook pays out — not necessarily the token
+    issuer — and defaults to the ClaimCurrency issuer (the docs'
+    example shape). IOU reward counters live on the trustline, entirely
+    independent of the genesis reward fields.
+    """
+    if claim_currency is not None:
+        ccy, ccy_issuer = claim_currency
+        ccy = ccy.upper()
+        if ccy == C.NATIVE:
+            sys.exit("ClaimCurrency cannot be XAH — the genesis reward "
+                     "claim takes no --ccy. Refusing.")
+        if not C.is_valid_classic_address(ccy_issuer):
+            sys.exit(f"not a valid --ccy-issuer: {ccy_issuer!r}")
+        if ccy_issuer == GENESIS_ACCOUNT:
+            sys.exit("ClaimCurrency issuer must not be the genesis "
+                     "account — refusing")
+        if ccy_issuer == account:
+            sys.exit("ClaimCurrency issuer cannot be the claiming "
+                     "account — refusing")
+        issuer = issuer or ccy_issuer
+        if issuer == account:
+            sys.exit("ClaimReward issuer cannot be the claiming account "
+                     "(temMALFORMED) — refusing")
+        return {"Account": account, "TransactionType": "ClaimReward",
+                "Issuer": issuer,
+                "ClaimCurrency": {"currency": C.currency_code(ccy),
+                                  "issuer": ccy_issuer}}
     issuer = issuer or GENESIS_ACCOUNT
     if issuer == account:
         sys.exit("ClaimReward issuer cannot be the claiming account "
@@ -648,6 +681,23 @@ def cmd_trustline(args):
 
 def cmd_claim(args):
     acct = need_account(args)
+    if args.ccy or args.ccy_issuer:
+        # IOU reward claim (IOURewardClaim). The genesis not-due guard
+        # must NOT run here: IOU reward counters live on the trustline
+        # and the programme's Hook defines its own timing — the XAH
+        # RewardTime says nothing about this claim.
+        if not (args.ccy and args.ccy_issuer):
+            sys.exit("an IOU reward claim needs both --ccy and "
+                     "--ccy-issuer (the reward currency and its issuer)")
+        tx = build_claim(acct, args.issuer, (args.ccy, args.ccy_issuer))
+        propose(tx, "claim", [
+            f"effect:    claim IOU reward — "
+            f"{args.ccy.upper()}.{C.short_addr(args.ccy_issuer)}",
+            f"programme: {C.short_addr(tx['Issuer'])} — its Hook "
+            f"calculates and pays the reward",
+            "timing:    set by the programme's Hook (no genesis "
+            "cooldown applies to IOU rewards)"])
+        return
     wait = reward_wait_seconds(acct)
     if wait > 0:
         due = time.strftime("%Y-%m-%d %H:%M UTC",
@@ -657,7 +707,8 @@ def cmd_claim(args):
                  f"wait {wait} more seconds (until ~{due}). Refusing to "
                  f"propose: a premature claim burns the fee.")
     tx = build_claim(acct, args.issuer)
-    propose(tx, "claim", ["effect:   claim monthly XAH balance reward"])
+    propose(tx, "claim", ["effect:   claim monthly XAH balance reward "
+                          "(genesis reward)"])
 
 
 def cmd_import(args):
@@ -771,7 +822,14 @@ def main():
     s.add_argument("--limit", required=True); s.add_argument("--address")
     s = sub.add_parser("claim")
     s.add_argument("--issuer",
-                   help="reward issuer (default: the Xahau genesis account)")
+                   help="XAH claim: the genesis account (default). "
+                        "IOU claim: the reward-programme account whose "
+                        "Hook pays out (default: the --ccy-issuer)")
+    s.add_argument("--ccy",
+                   help="IOU reward currency to claim (with "
+                        "--ccy-issuer); omit for the XAH genesis reward")
+    s.add_argument("--ccy-issuer",
+                   help="issuer of the IOU reward currency")
     s.add_argument("--address")
     s = sub.add_parser("uritoken-mint")
     s.add_argument("--uri", help="URI text (UTF-8 encoded to hex)")

@@ -436,9 +436,17 @@ def describe_tx(tx: dict, action_hint: str = "?") -> list:
     elif ttype == "OfferCancel":
         lines += [f"offer seq: {tx.get('OfferSequence')}"]
     elif ttype == "ClaimReward":
-        lines += ["effect:   claim monthly XAH balance reward"]
-        if tx.get("Issuer"):
-            lines += [f"issuer:   {short_addr(tx['Issuer'])}"]
+        cc = tx.get("ClaimCurrency")
+        if cc:
+            lines += ["effect:   claim IOU reward",
+                      f"currency: {display_currency(cc.get('currency', ''))}"
+                      f".{short_addr(cc.get('issuer', ''))}",
+                      f"programme: {short_addr(tx.get('Issuer', ''))} "
+                      f"(its Hook pays the reward)"]
+        else:
+            lines += ["effect:   claim monthly XAH balance reward"]
+            if tx.get("Issuer"):
+                lines += [f"issuer:   {short_addr(tx['Issuer'])}"]
     elif ttype == "URITokenMint":
         uri = tx.get("URI", "")
         try:
@@ -536,7 +544,7 @@ ALLOWED_FIELDS = {
     "Remit": COMMON_FIELDS | {"Destination", "DestinationTag", "Amounts",
                               "Inform", "MintURIToken", "URITokenIDs",
                               "InvoiceID", "Blob"},
-    "ClaimReward": COMMON_FIELDS | {"Issuer"},
+    "ClaimReward": COMMON_FIELDS | {"Issuer", "ClaimCurrency"},
     "Import": COMMON_FIELDS | {"Issuer", "Blob"},
 }
 # Verified 2026-09-24 via live `feature` RPC on xahau.network:
@@ -565,6 +573,35 @@ def validate_tx_shape(tx: dict, allowed_types) -> list:
             problems.append(f"field {k!r} is required for {ttype}")
     if ttype == "Remit":
         problems += validate_remit_entries(tx)
+    if ttype == "ClaimReward":
+        problems += validate_claim_currency(tx)
+    return problems
+
+
+def validate_claim_currency(tx: dict) -> list:
+    """Consensus-shape checks for the IOURewardClaim ClaimCurrency.
+
+    Per the ClaimReward spec: ClaimCurrency is an Issue object
+    {"currency", "issuer"}; the currency cannot be XAH and the issuer
+    cannot be the claiming account. (The builder additionally refuses
+    the genesis account as ClaimCurrency issuer.)
+    """
+    problems = []
+    cc = tx.get("ClaimCurrency")
+    if cc is None:
+        return problems
+    if not isinstance(cc, dict) or set(cc) != {"currency", "issuer"}:
+        return ["ClaimCurrency must be exactly "
+                "{'currency': ..., 'issuer': ...}"]
+    if display_currency(str(cc["currency"])).upper() == NATIVE:
+        problems.append("ClaimCurrency cannot be XAH (that is the "
+                        "genesis reward claim, which takes no "
+                        "ClaimCurrency)")
+    if not is_valid_classic_address(str(cc["issuer"])):
+        problems.append("ClaimCurrency issuer is not a valid address")
+    elif cc["issuer"] == tx.get("Account"):
+        problems.append("ClaimCurrency issuer cannot be the claiming "
+                        "account")
     return problems
 
 
