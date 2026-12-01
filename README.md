@@ -1,13 +1,17 @@
-# xahau-muse-skill
+# Xahau Agent Skill
 
-Let your Muse move XAH and use Xahau apps — with you approving every
+Let your AI agent move XAH and use Xahau apps — with you approving every
 transaction on your phone.
 
-This skill lets an AI assistant (Muse, or any agent with a terminal)
-interact with the **Xahau network**: send payments, manage trustlines,
-mint URITokens, claim the monthly XAH reward, and check out on xMerch
-storefronts. It was built so a non-technical owner can hand their Muse
-a wallet task and stay in control.
+This skill lets an AI agent (Muse, Codex, Grok — any agent with a
+terminal) interact with the **Xahau network**: send payments, manage
+trustlines, mint URITokens, claim the monthly XAH reward, and check out
+on xMerch storefronts. It was built so a non-technical owner can hand
+their agent a wallet task and stay in control.
+
+*Formerly `xahau-muse-skill` — renamed in v0.2.0 because the skill is
+agent-agnostic, not Muse-only. The old repo address redirects here,
+and the installer upgrades v0.1 installs in place.*
 
 ## The safety model
 
@@ -26,8 +30,8 @@ There is **no seed and no private key anywhere in this skill, ever.**
 macOS / Linux:
 
 ```bash
-git clone https://github.com/terramike/xahau-muse-skill
-cd xahau-muse-skill
+git clone https://github.com/terramike/xahau-agent-skill
+cd xahau-agent-skill
 ./install.sh
 ```
 
@@ -39,8 +43,8 @@ a self-check. Re-running it is always safe.
 Windows (PowerShell) — three manual steps:
 
 ```powershell
-git clone https://github.com/terramike/xahau-muse-skill
-cd xahau-muse-skill
+git clone https://github.com/terramike/xahau-agent-skill
+cd xahau-agent-skill
 pip install -r requirements.txt
 python bin/xahau --help   # sanity check
 ```

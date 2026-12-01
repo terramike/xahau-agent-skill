@@ -1,5 +1,14 @@
 # Xahau Muse Skill — Build Plan (draft, 2026-09-24)
 
+> **Addendum (2026-11-30):** Renamed to **Xahau Agent Skill** in v0.2.0 —
+> the skill works with any agent that has a terminal, not just Muse,
+> and the old name confused everyone else. The repo moved from
+> `terramike/xahau-muse-skill` to `terramike/xahau-agent-skill` (the old
+> address redirects). v0.2.0 is a rebrand + catch-up release: it also
+> ships the two post-v0.1.0 ClaimReward fixes (genesis Issuer default;
+> refuse-to-propose when the reward is not yet due). Everything below is
+> the original v0.1 plan, kept as history.
+
 Goal: a public, distributable agent skill so other people's muses can interact
 with the Xahau network — signing via the user's Xaman wallet, with xMerch
 integration for Mike's shop (Terramike.xMerch.app). Patterned on the xrpl skill

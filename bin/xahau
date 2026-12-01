@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""xahau v0.1: reads + PROPOSER for the Xahau Muse skill.
+"""xahau v0.2: reads + PROPOSER for the Xahau Agent Skill.
 
 This program NEVER sees Xaman API credentials, NEVER signs, and NEVER
 submits a transaction. Write commands (send/trustline/claim) build the

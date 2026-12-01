@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""xahau_common: shared helpers for the Xahau Muse skill (P1).
+"""xahau_common: shared helpers for the Xahau Agent Skill.
 
 Mirrors the safety architecture of the xrpl skill's xrpl_common, adapted for
 Xahau: NetworkID on every transaction, XAH native asset (6 decimals),
@@ -56,7 +56,7 @@ RESERVE_BASE_DROPS = 1_000_000      # 1 XAH to activate an account
 RESERVE_INC_DROPS = 200_000         # 0.2 XAH per owned object
 REQUIRE_DEST_TAG_FLAG = 0x00020000  # lsfRequireDestTag
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 POLICY_VERSION = 1
 ENVELOPE_FORMAT = "xahau-proposal/1"
 # Fields covered by the proposal hash. tx_sha256 commits to the canonical

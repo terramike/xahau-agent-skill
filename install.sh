@@ -1,5 +1,5 @@
 #!/bin/bash
-# install.sh — idempotent installer for the Xahau Muse skill.
+# install.sh — idempotent installer for the Xahau Agent Skill.
 #
 # What it does:
 #   1. Checks for python3 (>= 3.9).
@@ -23,14 +23,19 @@ set -u
 SRC="$(cd "$(dirname "$0")" && pwd)"
 BIN_DST="$HOME/.local/bin"
 VENV="$HOME/.xahau/venv"
-MARKER="# installed by xahau-muse-skill install.sh"
+MARKER="# installed by xahau-agent-skill install.sh"
+# v0.1.x installed as "xahau-muse-skill" (renamed in v0.2.0). Wrappers
+# stamped with the legacy marker are still OURS — recognizing them lets
+# existing installs upgrade in place instead of being treated as
+# foreign files and skipped.
+LEGACY_MARKER="# installed by xahau-muse-skill install.sh"
 PASS=0
 FAIL=0
 
 say() { printf '%s\n' "$*"; }
 die() { say "ERROR: $*" >&2; exit 1; }
 
-say "== Xahau Muse skill installer =="
+say "== Xahau Agent Skill installer =="
 say "   source: $SRC"
 say ""
 
@@ -102,9 +107,11 @@ ours() { # $1 = dst, $2 = src
     if [ -L "$dst" ]; then
         [ "$(readlink "$dst")" = "$src" ] && return 0 || return 1
     fi
-    # regular file: ours if it carries our marker (shebang is line 1,
-    # the marker is line 2 in wrappers we wrote)
-    head -n 2 "$dst" 2>/dev/null | grep -qF "$MARKER" && return 0 || return 1
+    # regular file: ours if it carries our marker — current or legacy
+    # (shebang is line 1, the marker is line 2 in wrappers we wrote)
+    head -n 2 "$dst" 2>/dev/null | grep -qF "$MARKER" && return 0
+    head -n 2 "$dst" 2>/dev/null | grep -qF "$LEGACY_MARKER" && return 0
+    return 1
 }
 
 for cmd in xahau xahau-payload xmerch; do
@@ -158,4 +165,4 @@ say "Installed. Next steps:"
 say "  1. xahau setup --address rYOURADDRESS --network xahau-testnet   # start on testnet"
 say "  2. xahau init-policy   # then edit ~/.xahau/policy.json (allowlist destinations)"
 say "  3. See QUICKSTART.md for your first testnet payment."
-say "Or tell your Muse: 'set up my Xahau wallet on testnet'"
+say "Or tell your agent: 'set up my Xahau wallet on testnet'"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""xahau-payload v0.1: the PAYLOAD MANAGER for the Xahau Muse skill.
+"""xahau-payload v0.2: the PAYLOAD MANAGER for the Xahau Agent Skill.
 
 Takes a human-approved proposal hash and turns it into a Xaman
 sign-request payload. The human reviews the proposal hash, then approves

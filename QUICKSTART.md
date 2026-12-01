@@ -6,8 +6,8 @@ the money is free.
 ## 1. Install
 
 ```bash
-git clone https://github.com/terramike/xahau-muse-skill
-cd xahau-muse-skill
+git clone https://github.com/terramike/xahau-agent-skill
+cd xahau-agent-skill
 ./install.sh        # macOS/Linux. Windows: see README "Windows" section.
 ```
 
