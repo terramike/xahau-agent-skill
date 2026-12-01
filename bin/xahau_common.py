@@ -165,6 +165,44 @@ def asset_key(amount) -> str:
     return f"{display_currency(amount['currency'])}.{amount['issuer']}"
 
 
+# ---------- known-asset registry (verified entries ONLY) ----------
+
+# Discoverability for well-known IOUs: an agent can name the currency
+# and get the right issuer without guessing. Entries are added only
+# after live verification against the ledger, and each carries its
+# verification date and source. This is NOT a trust endorsement and it
+# never overrides an explicit issuer.
+KNOWN_ASSETS = {
+    "EURGH": {
+        "name": "GateHub Euro",
+        "currency": "EURGH",
+        "issuer": "rDdaSjBbgCGQQsGRSfMidBMyHbPoeE5KQR",
+        "verified": "2026-11-30",
+        "source": "MiCA electronic money token issued by Dinaro d.o.o. "
+                  "via GateHub; verified live on Xahau mainnet "
+                  "(account_info + account_lines: 48 trustlines, "
+                  "~57,943 EURGH issued)",
+    },
+}
+
+
+def known_asset(ccy):
+    """Registry entry for a currency code, or None."""
+    return KNOWN_ASSETS.get((ccy or "").upper())
+
+
+def resolve_issuer(ccy, issuer):
+    """(issuer, registry_entry|None): explicit issuer always wins; the
+    registry only fills a missing issuer. (None, None) = unresolved —
+    callers must fail closed, exactly as before the registry existed."""
+    if issuer:
+        return issuer, None
+    entry = known_asset(ccy)
+    if entry:
+        return entry["issuer"], entry
+    return None, None
+
+
 def amount_value(amount) -> Decimal:
     """Decimal value of an amount in its own units (XAH, not drops)."""
     if isinstance(amount, str):

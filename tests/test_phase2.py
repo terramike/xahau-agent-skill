@@ -143,6 +143,79 @@ check("claim refuses --ccy without --ccy-issuer",
 
 X.C.rpc, X.CFG, X.propose = _REAL_RPC, _REAL_CFG, _REAL_PROPOSE
 
+# ================= Item 2: known-asset registry + EURGH =================
+
+EURGH_ISSUER = "rDdaSjBbgCGQQsGRSfMidBMyHbPoeE5KQR"
+ka = C.known_asset("EURGH")
+check("registry has EURGH with the verified GateHub issuer",
+      ka is not None and ka["issuer"] == EURGH_ISSUER
+      and ka["currency"] == "EURGH" and ka["verified"] == "2026-11-30")
+check("registry lookup is case-insensitive",
+      C.known_asset("eurgh") is ka)
+check("registry returns None for unknown currencies",
+      C.known_asset("ZZZZ") is None)
+
+iss, known = C.resolve_issuer("EURGH", None)
+check("resolve_issuer falls back to the registry",
+      iss == EURGH_ISSUER and known is ka)
+iss2, known2 = C.resolve_issuer("EURGH", ISS)
+check("explicit --issuer always wins over the registry",
+      iss2 == ISS and known2 is None)
+iss3, known3 = C.resolve_issuer("ZZZZ", None)
+check("unknown currency without an issuer stays unresolved (fail closed)",
+      iss3 is None and known3 is None)
+
+# --- cmd level: send/trustline resolve EURGH, unknown stays refused ---
+_hooked = X.C.destination_hook_count
+X.C.destination_hook_count = lambda net, addr: 0
+X.CFG = {"network": "xahau-testnet"}
+_cap2 = {}
+X.propose = lambda tx, action, lines, **kw: _cap2.update(
+    tx=tx, action=action, lines=lines)
+
+_send_args = types.SimpleNamespace(
+    to=ISS, amount="5", ccy="EURGH", issuer=None, destination_tag=None,
+    address=ACCT, allow_hooks=False)
+X.cmd_send(_send_args)
+check("send --ccy EURGH resolves the issuer from the registry",
+      _cap2["tx"]["Amount"] == {"currency": C.currency_code("EURGH"),
+                                "issuer": EURGH_ISSUER, "value": "5"})
+check("send ceremony notes the registry resolution",
+      any("known-asset registry" in ln for ln in _cap2["lines"]))
+
+_send_unk = types.SimpleNamespace(
+    to=ISS, amount="5", ccy="ZZZZ", issuer=None, destination_tag=None,
+    address=ACCT, allow_hooks=False)
+check("send of an unknown currency without --issuer still refuses",
+      refused(lambda: X.cmd_send(_send_unk)))
+
+_tl_args = types.SimpleNamespace(ccy="EURGH", issuer=None, limit="1000",
+                                 address=ACCT)
+X.cmd_trustline(_tl_args)
+check("trustline --ccy EURGH resolves the issuer from the registry",
+      _cap2["tx"]["LimitAmount"]["issuer"] == EURGH_ISSUER)
+_tl_unk = types.SimpleNamespace(ccy="ZZZZ", issuer=None, limit="1000",
+                                address=ACCT)
+check("trustline of an unknown currency without --issuer still refuses",
+      refused(lambda: X.cmd_trustline(_tl_unk)))
+_tl_exp = types.SimpleNamespace(ccy="EURGH", issuer=ISS, limit="1000",
+                                address=ACCT)
+X.cmd_trustline(_tl_exp)
+check("trustline explicit --issuer wins over the registry",
+      _cap2["tx"]["LimitAmount"]["issuer"] == ISS)
+
+import contextlib
+import io
+_buf = io.StringIO()
+with contextlib.redirect_stdout(_buf):
+    X.cmd_assets(types.SimpleNamespace())
+_out = _buf.getvalue()
+check("assets command lists EURGH with its issuer",
+      "EURGH" in _out and EURGH_ISSUER in _out)
+
+X.C.destination_hook_count = _hooked
+X.CFG, X.propose = _REAL_CFG, _REAL_PROPOSE
+
 fails = [n for n, ok in PASS if not ok]
 print(f"\n{len(PASS) - len(fails)}/{len(PASS)} passed")
 sys.exit(1 if fails else 0)

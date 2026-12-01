@@ -628,15 +628,20 @@ def cmd_send(args):
             "understand what that Hook does.")
     amount = C.dec(args.amount, "amount")
     ccy = (args.ccy or "XAH").upper()
-    tx = build_payment(acct, args.to, amount, ccy, args.issuer,
+    issuer, known = C.resolve_issuer(ccy, args.issuer)
+    tx = build_payment(acct, args.to, amount, ccy, issuer,
                        args.destination_tag)
     extra = []
+    if known:
+        extra.append(f"asset:    {known['name']} ({ccy}) — issuer "
+                     f"resolved from the known-asset registry "
+                     f"(verified {known['verified']})")
     if hooks:
         extra.append(f"WARNING:  destination has {hooks} Hook(s) installed "
                      "(--allow-hooks given)")
     propose(tx, "send",
             [f"amount:   {amount} {ccy}"
-             + (f".{C.short_addr(args.issuer)}" if args.issuer else ""),
+             + (f".{C.short_addr(issuer)}" if issuer else ""),
              f"to:       {C.short_addr(args.to)}",
              f"dest tag: {args.destination_tag or 'NONE'}",
              *extra],
@@ -670,13 +675,33 @@ def cmd_remit(args):
 
 def cmd_trustline(args):
     acct = need_account(args)
-    if not C.is_valid_classic_address(args.issuer):
-        sys.exit(f"not a valid issuer: {args.issuer!r}")
+    issuer, known = C.resolve_issuer(args.ccy, args.issuer)
+    if not issuer:
+        sys.exit(f"issuer required for {args.ccy.upper()} — it is not "
+                 f"in the known-asset registry (see `xahau assets`); "
+                 f"pass --issuer")
+    if not C.is_valid_classic_address(issuer):
+        sys.exit(f"not a valid issuer: {issuer!r}")
     limit = C.dec(args.limit, "limit")
-    tx = build_trustline(acct, args.ccy, args.issuer, limit)
-    propose(tx, "trustline",
-            [f"token:    {args.ccy.upper()}.{C.short_addr(args.issuer)}",
-             f"limit:    {limit}"])
+    tx = build_trustline(acct, args.ccy, issuer, limit)
+    lines = [f"token:    {args.ccy.upper()}.{C.short_addr(issuer)}",
+             f"limit:    {limit}"]
+    if known:
+        lines.append(f"asset:    {known['name']} — issuer resolved "
+                     f"from the known-asset registry "
+                     f"(verified {known['verified']})")
+    propose(tx, "trustline", lines)
+
+
+def cmd_assets(args):
+    """List the verified known-asset registry (read-only)."""
+    print("known assets (verified on-ledger; an explicit --issuer "
+          "always overrides):")
+    for code in sorted(C.KNOWN_ASSETS):
+        e = C.KNOWN_ASSETS[code]
+        print(f"  {e['currency']}: {e['name']}")
+        print(f"    issuer:   {e['issuer']}")
+        print(f"    verified: {e['verified']} — {e['source']}")
 
 
 def cmd_claim(args):
@@ -818,8 +843,13 @@ def main():
     s.add_argument("--allow-hooks", action="store_true",
                    help="proceed even if the destination has Hooks installed")
     s = sub.add_parser("trustline")
-    s.add_argument("--ccy", required=True); s.add_argument("--issuer", required=True)
+    s.add_argument("--ccy", required=True)
+    s.add_argument("--issuer",
+                   help="token issuer (optional for known assets — "
+                        "see `xahau assets`)")
     s.add_argument("--limit", required=True); s.add_argument("--address")
+    s = sub.add_parser("assets",
+                       help="list the verified known-asset registry")
     s = sub.add_parser("claim")
     s.add_argument("--issuer",
                    help="XAH claim: the genesis account (default). "
@@ -863,6 +893,7 @@ def main():
      "balance": cmd_balance, "quote": cmd_quote, "offers": cmd_offers,
      "hook": cmd_hook, "network": cmd_network, "reconcile": cmd_reconcile,
      "send": cmd_send, "trustline": cmd_trustline, "remit": cmd_remit,
+     "assets": cmd_assets,
      "claim": cmd_claim, "uritoken-mint": cmd_uritoken_mint,
      "uritoken-buy": cmd_uritoken_buy,
      "uritoken-burn": cmd_uritoken_burn,
