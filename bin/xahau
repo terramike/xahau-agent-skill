@@ -642,7 +642,8 @@ def cmd_oracle(args):
     if not C.is_valid_classic_address(addr):
         sys.exit(f"not a valid Xahau address: {addr!r}")
     r = rpc("account_objects", [{"account": addr, "type": "oracle",
-                                 "ledger_index": "validated"}])
+                                 "ledger_index": "validated",
+                                 "limit": 400}])
     objects = [o for o in r.get("account_objects", [])
                if o.get("LedgerEntryType") == "Oracle"]
     if not objects:
