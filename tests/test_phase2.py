@@ -277,6 +277,172 @@ check("oracle command prints the account's pairs",
 X.rpc = _REAL_XRPC
 X.CFG = _REAL_CFG
 
+# ================= Item 4: PWALoader publish/inspect =================
+
+GOOD_HTML = b"<!DOCTYPE html><html><body>hi</body></html>"
+pwa_tx = X.build_pwa_publish(ACCT, GOOD_HTML)
+check("pwa builder emits ONLY AccountSet + AppLoader",
+      set(pwa_tx) == {"Account", "TransactionType", "AppLoader"}
+      and pwa_tx["TransactionType"] == "AccountSet")
+check("pwa builder hex-encodes the document",
+      pwa_tx["AppLoader"] == GOOD_HTML.hex().upper())
+
+check("pwa accepts a BOM + leading whitespace + attributed <html>",
+      X.build_pwa_publish(
+          ACCT, b"\xef\xbb\xbf\n  <html lang=\"en\"><body>x</body></html>")
+      ["TransactionType"] == "AccountSet")
+check("pwa accepts TAB/LF/FF/CR inside the document",
+      X.build_pwa_publish(
+          ACCT, b"<html><body>a\tb\nc\rd\x0ce</body></html>")
+      ["TransactionType"] == "AccountSet")
+check("pwa refuses an empty document",
+      refused(lambda: X.build_pwa_publish(ACCT, b"")))
+check("pwa refuses a document over 4096 bytes",
+      refused(lambda: X.build_pwa_publish(
+          ACCT, b"<!DOCTYPE html><html><body>" + b"x" * 5000
+          + b"</body></html>")))
+check("pwa refuses non-UTF8 content",
+      refused(lambda: X.build_pwa_publish(
+          ACCT, b"<!DOCTYPE html><html>\xff\xfe</html>")))
+check("pwa refuses C0 control characters",
+      refused(lambda: X.build_pwa_publish(
+          ACCT, b"<!DOCTYPE html><html>a\x01b</html>")))
+check("pwa refuses DEL characters",
+      refused(lambda: X.build_pwa_publish(
+          ACCT, b"<!DOCTYPE html><html>a\x7fb</html>")))
+check("pwa refuses a document not starting with doctype/<html>",
+      refused(lambda: X.build_pwa_publish(
+          ACCT, b"hello <html></html>")))
+check("pwa refuses a document with no </html>",
+      refused(lambda: X.build_pwa_publish(
+          ACCT, b"<!DOCTYPE html><html><body>oops")))
+check("pwa refuses junk after the last </html>",
+      refused(lambda: X.build_pwa_publish(
+          ACCT, b"<!DOCTYPE html><html></html> junk")))
+
+# --- per-byte fee: autofill must never underpay base + bytes ---
+def _rpc_fee(median):
+    def _fake(net, method, params=None):
+        if method == "account_info":
+            return {"account_data": {"Sequence": 7}}
+        if method == "fee":
+            return {"drops": {"base_fee": "10", "median_fee": str(median),
+                              "minimum_fee": "10", "open_ledger_fee": "10"}}
+        if method == "ledger":
+            return {"ledger_index": 5000}
+        raise AssertionError(method)
+    return _fake
+
+
+_REAL_C_RPC = X.C.rpc
+big_doc = b"<!DOCTYPE html><html><body>" + b"x" * 1959 + b"</body></html>"
+assert len(big_doc) == 2000
+X.C.rpc = _rpc_fee(10)  # quiet network: generic fee would be 30 drops
+_filled = X.autofill(X.build_pwa_publish(ACCT, big_doc), "xahau-testnet")
+check("autofill pays base fee + 1 drop per byte when that exceeds the "
+      "generic fee", _filled["Fee"] == str(10 + 2000))
+X.C.rpc = _rpc_fee(5000)  # busy network: generic 15000 stands
+_filled2 = X.autofill(X.build_pwa_publish(ACCT, big_doc), "xahau-testnet")
+check("autofill keeps the generic fee when it exceeds base + bytes",
+      _filled2["Fee"] == "15000")
+X.C.rpc = _REAL_C_RPC
+
+# --- policy shape schema: AccountSet is AppLoader-only ---
+full_pwa = dict(pwa_tx, Fee="2010", Sequence=1, LastLedgerSequence=100,
+                NetworkID=21338)
+check("AccountSet is in the default allowlist",
+      "AccountSet" in C.DEFAULT_ALLOWED_TX_TYPES)
+check("well-formed pwa proposal passes the shape schema",
+      C.validate_tx_shape(full_pwa, C.DEFAULT_ALLOWED_TX_TYPES) == [])
+for _field, _val in (("SetFlag", 5), ("ClearFlag", 5),
+                     ("RegularKey", ISS), ("Domain", "6578616D706C652E"
+                      "636F6D"), ("MessageKey", "AB" * 33),
+                     ("TransferRate", 1000000000)):
+    _smug = dict(full_pwa, **{_field: _val})
+    check(f"shape schema rejects smuggled AccountSet field {_field}",
+          C.validate_tx_shape(_smug, C.DEFAULT_ALLOWED_TX_TYPES) != [])
+check("shape schema requires the AppLoader field on AccountSet",
+      C.validate_tx_shape(
+          {k: v for k, v in full_pwa.items() if k != "AppLoader"},
+          C.DEFAULT_ALLOWED_TX_TYPES) != [])
+check("shape schema rejects a non-hex AppLoader",
+      C.validate_tx_shape(dict(full_pwa, AppLoader="ZZZ"),
+                          C.DEFAULT_ALLOWED_TX_TYPES) != [])
+check("shape schema rejects an over-4096-byte AppLoader",
+      C.validate_tx_shape(
+          dict(full_pwa, AppLoader=(b"x" * 4097).hex().upper()),
+          C.DEFAULT_ALLOWED_TX_TYPES) != [])
+
+# --- envelope + policy: a re-signed smuggled proposal is denied ---
+def _policy_p2(**kw):
+    p = {"policy_version": C.POLICY_VERSION,
+         "network_lock": "xahau-testnet",
+         "max_fee_drops": 100000,
+         "spend_limits": {"XAH": {"per_tx": "25", "per_day": "100"}},
+         "destination_allowlist": [],
+         "proposal_ttl_seconds": 86400,
+         "allowed_tx_types": list(C.DEFAULT_ALLOWED_TX_TYPES)}
+    p.update(kw)
+    return p
+
+
+with tempfile.TemporaryDirectory() as _td:
+    _tmp = Path(_td)
+    _saved = (C.XAHAU_DIR, C.PROPOSALS_DIR)
+    C.XAHAU_DIR = _tmp
+    C.PROPOSALS_DIR = _tmp / "proposals"
+    try:
+        _h, _path = C.save_proposal(full_pwa, "xahau-testnet", ACCT,
+                                    "pwa-publish")
+        _prop = json.loads(_path.read_text())
+        _vtx = C.verify_proposal(_prop, _path)
+        C.verify_envelope_invariants(_prop, _vtx, 21338)
+        check("pwa envelope round-trips and passes invariants", True)
+        check("well-formed pwa proposal passes policy",
+              C.policy_check(_prop, _vtx, _policy_p2()) == [])
+
+        # Attacker-controlled proposer re-signs an envelope whose tx
+        # smuggles a SetFlag — hash is self-consistent, so only the
+        # policy shape schema can stop it at payload time.
+        _evil = json.loads(_path.read_text())
+        _evil["tx"] = dict(full_pwa, SetFlag=5)
+        _evil["tx_sha256"] = C.tx_sha256(_evil["tx"])
+        _core = {k: _evil[k] for k in C.ENVELOPE_HASH_KEYS}
+        _evil["proposal_hash"] = __import__("hashlib").sha256(
+            json.dumps(_core, sort_keys=True,
+                       separators=(",", ":")).encode()).hexdigest()
+        _epath = _tmp / "proposals" / (_evil["proposal_hash"] + ".json")
+        _epath.write_text(json.dumps(_evil, indent=2))
+        _etx = C.verify_proposal(json.loads(_epath.read_text()), _epath)
+        _denials = C.policy_check(_evil, _etx, _policy_p2())
+        check("re-signed SetFlag-smuggling proposal is denied by policy",
+              any("SetFlag" in d for d in _denials))
+    finally:
+        C.XAHAU_DIR, C.PROPOSALS_DIR = _saved
+
+check("describe_tx reports the AppLoader size",
+      any(f"{len(GOOD_HTML)} bytes" in ln
+          for ln in C.describe_tx(full_pwa, "pwa-publish")))
+
+# --- read side: ledger_entry app_loader selector ---
+_REAL_XRPC2 = X.rpc
+X.rpc = lambda method, params=None: {"node": {
+    "LedgerEntryType": "AppLoader", "Owner": ACCT,
+    "AppLoader": GOOD_HTML.hex().upper(), "AppLoaderSequence": 2,
+    "PreviousTxnID": "AB" * 32}}
+_buf = io.StringIO()
+with contextlib.redirect_stdout(_buf):
+    X.cmd_pwa(types.SimpleNamespace(address=ACCT))
+check("pwa read reports the published document size",
+      f"{len(GOOD_HTML)} bytes" in _buf.getvalue())
+X.rpc = lambda method, params=None: {}
+_buf = io.StringIO()
+with contextlib.redirect_stdout(_buf):
+    X.cmd_pwa(types.SimpleNamespace(address=ACCT))
+check("pwa read says plainly when nothing is published",
+      "no AppLoader published" in _buf.getvalue())
+X.rpc = _REAL_XRPC2
+
 fails = [n for n, ok in PASS if not ok]
 print(f"\n{len(PASS) - len(fails)}/{len(PASS)} passed")
 sys.exit(1 if fails else 0)

@@ -412,7 +412,16 @@ def autofill(tx, network):
         # minimum transaction cost on Xahau (verified against the protocol
         # docs); reserve requirements for activation/trustline side-effects
         # are separate ledger reserves, not fee.
-        tx["Fee"] = str(generic_fee)
+        fee = generic_fee
+        if tx["TransactionType"] == "AccountSet" and tx.get("AppLoader"):
+            # PWALoader: the ledger charges base fee + 1 drop per byte
+            # of document and rejects underpayment (telINSUF_FEE_P).
+            # The generic 3x-median fee ignores the per-byte part and
+            # can fall below it on a quiet network — take the max.
+            nbytes = len(bytes.fromhex(tx["AppLoader"]))
+            base_fee = int(fee_info.get("drops", {}).get("base_fee", "10"))
+            fee = max(fee, base_fee + nbytes)
+        tx["Fee"] = str(fee)
     # Binary-codec sanity where the codec knows the type (classic types).
     # Xahau-only types bind via canonical JSON instead (see xahau_common).
     try:
@@ -661,6 +670,121 @@ def cmd_network(args):
     print(f"reserve incr: {vl.get('reserve_inc_native', '?')} XAH / object")
 
 
+def _is_html_start_tag(s):
+    """True if s begins with an <html start tag (name boundary checked)."""
+    if not s.startswith("<html"):
+        return False
+    nxt = s[5:6]
+    return nxt == "" or nxt in ">/ \t\r\n\f"
+
+
+def validate_apploader_doc(raw):
+    """Client-side enforcement of the ledger's AppLoader document
+    rules (PWALoader). Returns a problem string, or None if the
+    document is ledger-valid:
+
+      non-empty, <= 4096 bytes, well-formed UTF-8, no C0 control
+      characters except TAB/LF/FF/CR, no DEL, begins (after an optional
+      BOM and whitespace) with an HTML doctype or an <html> start tag,
+      contains an <html> start tag followed later by </html>, and has
+      nothing but whitespace after the last </html>.
+    """
+    if not raw:
+        return "document is empty"
+    if len(raw) > C.APPLOADER_MAX_BYTES:
+        return (f"document is {len(raw)} bytes — the ledger allows "
+                f"{C.APPLOADER_MAX_BYTES} max")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return "document is not well-formed UTF-8"
+    for ch in text:
+        o = ord(ch)
+        if (o < 0x20 and ch not in "\t\n\f\r") or o == 0x7F:
+            return "document contains a forbidden control character"
+    body = text[1:] if text.startswith("\ufeff") else text
+    body = body.lstrip()
+    low = body.lower()
+    if not (low.startswith("<!doctype") or _is_html_start_tag(low)):
+        return ("document must begin with an HTML doctype or an "
+                "<html> start tag")
+    start = low.find("<html")
+    if start < 0 or not _is_html_start_tag(low[start:]):
+        return "document contains no <html> start tag"
+    end = low.rfind("</html>")
+    if end < start:
+        return "document has no </html> end tag after the <html> tag"
+    if body[end + len("</html>"):].strip():
+        return "only whitespace may follow the last </html>"
+    return None
+
+
+def build_pwa_publish(account, raw):
+    """AccountSet carrying ONLY the AppLoader field (PWALoader)."""
+    problem = validate_apploader_doc(raw)
+    if problem:
+        sys.exit(f"AppLoader document refused: {problem}")
+    return {"Account": account, "TransactionType": "AccountSet",
+            "AppLoader": raw.hex().upper()}
+
+
+def cmd_pwa_publish(args):
+    acct = need_account(args)
+    if (args.html_file is None) == (args.html is None):
+        sys.exit("pass exactly one of --html-file or --html")
+    if args.html_file is not None:
+        try:
+            raw = Path(args.html_file).read_bytes()
+        except OSError as e:
+            sys.exit(f"cannot read --html-file {args.html_file}: {e}")
+    else:
+        raw = args.html.encode("utf-8")
+    tx = build_pwa_publish(acct, raw)
+    propose(tx, "pwa-publish", [
+        "effect:   publish an AppLoader page (PWALoader) — this "
+        "replaces any page currently published",
+        f"document: {len(raw)} bytes of HTML",
+        f"fee note: the fee includes 1 drop per byte of document "
+        f"({len(raw)} drops) on top of the network base fee",
+        "reserve:  none — AppLoader takes no owner reserve"])
+
+
+def cmd_pwa(args):
+    """Report whether an account has an AppLoader page (read-only).
+
+    AppLoader objects are NOT linked into the owner directory, so this
+    reads the object directly via the ledger_entry app_loader
+    selector (verified live — see SPIKES.md).
+    """
+    addr = args.address or CFG.get("address")
+    if not addr:
+        sys.exit("No address. Pass one or run `xahau setup`.")
+    if not C.is_valid_classic_address(addr):
+        sys.exit(f"not a valid Xahau address: {addr!r}")
+    try:
+        r = rpc("ledger_entry", [{"app_loader": addr,
+                                  "ledger_index": "validated"}])
+    except RuntimeError as e:
+        if "entryNotFound" in str(e) or "notFound" in str(e):
+            r = {}
+        else:
+            sys.exit(f"could not read the AppLoader for {addr}: {e}")
+    node = r.get("node") or {}
+    if node.get("LedgerEntryType") != "AppLoader":
+        print(f"no AppLoader published on {addr}")
+        return
+    raw = bytes.fromhex(node.get("AppLoader", ""))
+    print(f"AppLoader published on {addr}")
+    print(f"  document: {len(raw)} bytes")
+    if node.get("AppLoaderSequence") is not None:
+        print(f"  sequence: {node['AppLoaderSequence']} "
+              f"(number of publishes)")
+    if node.get("PreviousTxnID"):
+        print(f"  last write tx: {node['PreviousTxnID']}")
+    preview = raw[:100].decode("utf-8", "replace").replace("\n", " ")
+    print(f"  preview:  {preview}...")
+
+
 def cmd_reconcile(args):
     r = rpc("tx", [{"transaction": args.hash}])
     meta = r.get("meta") or {}
@@ -905,6 +1029,14 @@ def main():
     s = sub.add_parser("oracle",
                        help="read an account's PriceOracle objects")
     s.add_argument("address", nargs="?")
+    s = sub.add_parser("pwa-publish",
+                       help="publish an AppLoader page (PWALoader)")
+    s.add_argument("--html-file", help="path to the HTML document "
+                                       "(max 4096 bytes)")
+    s.add_argument("--html", help="the HTML document inline")
+    s.add_argument("--address")
+    s = sub.add_parser("pwa", help="check an account's AppLoader page")
+    s.add_argument("address", nargs="?")
     s = sub.add_parser("network")
     s = sub.add_parser("reconcile"); s.add_argument("--hash", required=True)
 
@@ -972,6 +1104,7 @@ def main():
     {"setup": cmd_setup, "init-policy": cmd_init_policy,
      "balance": cmd_balance, "quote": cmd_quote, "offers": cmd_offers,
      "hook": cmd_hook, "oracle": cmd_oracle, "network": cmd_network,
+     "pwa-publish": cmd_pwa_publish, "pwa": cmd_pwa,
      "reconcile": cmd_reconcile,
      "send": cmd_send, "trustline": cmd_trustline, "remit": cmd_remit,
      "assets": cmd_assets,

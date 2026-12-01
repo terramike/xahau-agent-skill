@@ -55,6 +55,7 @@ DROPS_PER_XAH = Decimal(1_000_000)
 RESERVE_BASE_DROPS = 1_000_000      # 1 XAH to activate an account
 RESERVE_INC_DROPS = 200_000         # 0.2 XAH per owned object
 REQUIRE_DEST_TAG_FLAG = 0x00020000  # lsfRequireDestTag
+APPLOADER_MAX_BYTES = 4096          # PWALoader document cap (ledger rule)
 
 __version__ = "0.2.0"
 POLICY_VERSION = 1
@@ -368,6 +369,7 @@ def verify_envelope_invariants(prop: dict, tx: dict, network_id: int):
         "Remit": ("remit",),
         "ClaimReward": ("claim",),
         "Import": ("import",),
+        "AccountSet": ("pwa-publish",),
     }
     if action not in expected.get(ttype, ()):
         raise ProposalError(
@@ -530,6 +532,11 @@ def describe_tx(tx: dict, action_hint: str = "?") -> list:
             lines += ["burn acct: (not parsed — ledger enforces same-account)"]
         if tx.get("Fee") == "0":
             lines += ["mode:     NEW ACCOUNT — created by this Import"]
+    elif ttype == "AccountSet":
+        blob = tx.get("AppLoader", "")
+        lines += ["effect:   publish AppLoader page (PWALoader)",
+                  f"document: {len(blob) // 2} bytes of HTML "
+                  f"(fee includes 1 drop per byte)"]
     elif ttype == "SetHook":
         lines += ["effect:   install/update on-ledger Hook code",
                   "(review hook code out-of-band — the skill cannot "
@@ -562,6 +569,7 @@ REQUIRED_FIELDS = {
     "Remit": {"Destination", "Amounts"},
     "ClaimReward": set(),
     "Import": {"Blob"},
+    "AccountSet": {"AppLoader"},
 }
 # Conservative per-type field schemas. A tx cannot smuggle fields outside
 # its type's schema (no Paths/SendMax/Memos/partial-payment flags, etc.).
@@ -584,6 +592,11 @@ ALLOWED_FIELDS = {
                               "InvoiceID", "Blob"},
     "ClaimReward": COMMON_FIELDS | {"Issuer", "ClaimCurrency"},
     "Import": COMMON_FIELDS | {"Issuer", "Blob"},
+    # PWALoader only: this skill's AccountSet carries AppLoader and
+    # NOTHING else. SetFlag/ClearFlag/RegularKey/Domain/SetSignerList
+    # etc. are deliberately excluded — a proposal must never be able to
+    # smuggle account-control changes through the payload path.
+    "AccountSet": COMMON_FIELDS | {"AppLoader"},
 }
 # Verified 2026-09-24 via live `feature` RPC on xahau.network:
 # enabled — Hooks, URIToken, Remit, Import(=Burn2Mint), ClaimReward(via
@@ -592,7 +605,7 @@ ALLOWED_FIELDS = {
 # Enable only types with implemented builders and complete spend accounting.
 DEFAULT_ALLOWED_TX_TYPES = ["Payment", "TrustSet", "ClaimReward", "Remit",
                             "URITokenMint", "URITokenBuy", "URITokenBurn",
-                            "Import"]
+                            "Import", "AccountSet"]
 
 
 def validate_tx_shape(tx: dict, allowed_types) -> list:
@@ -613,6 +626,33 @@ def validate_tx_shape(tx: dict, allowed_types) -> list:
         problems += validate_remit_entries(tx)
     if ttype == "ClaimReward":
         problems += validate_claim_currency(tx)
+    if ttype == "AccountSet":
+        problems += validate_apploader_field(tx)
+    return problems
+
+
+def validate_apploader_field(tx: dict) -> list:
+    """Structural checks for the PWALoader AppLoader blob.
+
+    The full document rules (UTF-8, HTML shape, control characters)
+    are enforced by the proposer; the policy layer enforces what it
+    can check cheaply on any proposal: the field is a hex string
+    decoding to 1..4096 bytes.
+    """
+    problems = []
+    blob = tx.get("AppLoader")
+    if blob is None:
+        return problems  # the required-field check reports the absence
+    if not isinstance(blob, str) or len(blob) % 2:
+        return ["AppLoader must be an even-length hex string"]
+    try:
+        raw = bytes.fromhex(blob)
+    except ValueError:
+        return ["AppLoader must be a hex string"]
+    if not 1 <= len(raw) <= APPLOADER_MAX_BYTES:
+        problems.append(
+            f"AppLoader is {len(raw)} bytes — the ledger allows "
+            f"1..{APPLOADER_MAX_BYTES}")
     return problems
 
 
