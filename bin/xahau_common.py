@@ -57,7 +57,7 @@ RESERVE_INC_DROPS = 200_000         # 0.2 XAH per owned object
 REQUIRE_DEST_TAG_FLAG = 0x00020000  # lsfRequireDestTag
 APPLOADER_MAX_BYTES = 4096          # PWALoader document cap (ledger rule)
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 POLICY_VERSION = 1
 ENVELOPE_FORMAT = "xahau-proposal/1"
 # Fields covered by the proposal hash. tx_sha256 commits to the canonical

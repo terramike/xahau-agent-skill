@@ -3,7 +3,7 @@ name: xahau
 description: Interact with the Xahau network — payments, trustlines, Hooks, xMerch, and the monthly XAH ClaimReward — with a propose → Xaman payload → phone-tap safety boundary. No seed ever touches the skill.
 ---
 
-# Xahau Agent Skill v0.2.0
+# Xahau Agent Skill v0.3.0
 
 *Formerly xahau-muse-skill (renamed in v0.2.0 — the skill works with any
 agent that has a terminal, not just Muse).*
@@ -16,7 +16,7 @@ There is **no local seed and no private key anywhere in this skill**.
 Signing happens in the Xaman wallet on your phone via a sign-request
 payload. That tap is the real approval.
 
-## Architecture: propose → review → payload → phone tap (v0.2.0)
+## Architecture: propose → review → payload → phone tap (v0.3.0)
 
 Two programs. The agent only ever runs the first.
 
@@ -45,7 +45,8 @@ transaction. Any modification after the human reviewed it is rejected.
 
 Deliberate deviation from the xrpl skill: xrpl-py's binary codec (5.2.0)
 does not know Xahau-only transaction types (`URIToken*`, `SetHook`,
-`Remit`, `ClaimReward`, `Import`), so envelopes bind the canonical-JSON
+`Remit`, `ClaimReward`, `Import`) — nor the `AppLoader` field on
+`AccountSet` — so envelopes bind the canonical-JSON
 digest instead of the binary blob. This is exactly as tamper-evident;
 for classic types the proposer additionally asserts binary encodability.
 
@@ -101,6 +102,11 @@ Reading (no credentials, no proposals):
 - `hook [address]` — installed Hooks and their decoded parameters (a
   Hook's `AMOUNT` parameter reveals exactly how much XAH that Hook
   demands — useful before sending to a Hook-guarded destination)
+- `oracle [address]` — the account's PriceOracle objects: provider,
+  asset pairs, effective prices, last-update time
+- `assets` — the verified known-asset registry (see below)
+- `pwa [address]` — whether the account has an AppLoader page
+  published, and its size in bytes
 - `network` — ledger index, base fee, reserves
 - `reconcile --hash …` — validated outcome of any transaction (prints
   Hook return messages; on `tecHOOK_REJECTED`, also prints Hook
@@ -111,14 +117,24 @@ Writing (always propose → human reviews hash → payload → phone tap):
 
 - `send --to r… --amount A --ccy XAH [--destination-tag N] [--allow-hooks]`
   — refuses to propose if the destination has Hooks installed unless
-  `--allow-hooks` is given (a Hook can reject or redirect your payment)
-- `trustline --ccy USD --issuer r… --limit N`
-- `claim [--issuer r…]` — monthly XAH balance reward. The Issuer
-  defaults to the Xahau genesis account (the ledger rejects an
-  Issuer-less claim as `temMALFORMED`). Before proposing, the command
-  checks the account's `RewardTime`: if the ~30-day gap since the last
-  claim has not elapsed it refuses and prints the wait instead of
-  burning the fee on a `tecHOOK_REJECTED`.
+  `--allow-hooks` is given (a Hook can reject or redirect your payment).
+  For a known asset (see `assets`), `--issuer` may be omitted — the
+  registry fills it and the ceremony says so; an explicit `--issuer`
+  always wins.
+- `trustline --ccy USD --issuer r… --limit N` — `--issuer` is optional
+  for known assets; unknown currencies without an issuer fail closed,
+  exactly as before.
+- `claim [--issuer r…]` — the XAH balance reward. The Issuer defaults
+  to the Xahau genesis account (the ledger rejects an Issuer-less
+  claim as `temMALFORMED`). Before proposing, the command checks the
+  account's `RewardTime`: if the ~30-day gap since the last claim has
+  not elapsed it refuses and prints the wait instead of burning the
+  fee on a `tecHOOK_REJECTED`.
+- `claim --ccy EURGH --ccy-issuer r… [--issuer r…]` — an **IOU reward
+  claim** (see the section below). The genesis cooldown does not apply
+  and is not consulted.
+- `pwa-publish --html-file page.html | --html "<html>…"` — publish an
+  AppLoader page (see the PWALoader section below)
 - `uritoken-mint --uri <text> | --uri-hex <hex> [--digest <64hex>]`
   `[--burnable] [--price "VALUE CCY[.ISSUER]"] [--destination r…]`
 - `uritoken-buy --token-id <64hex> --amount "VALUE CCY[.ISSUER]"`
@@ -131,8 +147,9 @@ Writing (always propose → human reviews hash → payload → phone tap):
 - `xahau-payload reset-spend [--force]` — archive + clear the spend
   ledger (corrupt ledgers refuse new payloads until reset)
 
-Honest scope: `Payment`, `TrustSet`, `ClaimReward`, `Remit`, `Import`,
-and `URITokenMint` / `URITokenBuy` / `URITokenBurn` builders are
+Honest scope: `Payment`, `TrustSet`, `ClaimReward` (XAH and IOU),
+`Remit`, `Import`, `AccountSet` (AppLoader only — see below), and
+`URITokenMint` / `URITokenBuy` / `URITokenBurn` builders are
 implemented — the policy allowlist matches.
 
 Out of scope by design: `SetHook` (hook installation). Installing a
@@ -255,6 +272,102 @@ Honest scope, straight from the protocol docs:
 - XPOPs are large; Xaman payload acceptance of a large `Blob` and
   public-node Import submission are **unverified** — a clean
   `tesSUCCESS` through Xaman is still an open question.
+
+### IOU reward claims (IOURewardClaim)
+
+```bash
+xahau claim --ccy EURGH --ccy-issuer rDdaSjBbgCGQQsGRSfMidBMyHbPoeE5KQR
+```
+
+Reward programmes can pay out in an IOU instead of XAH. An IOU claim
+is a `ClaimReward` carrying a `ClaimCurrency` Issue object; the
+transaction's `Issuer` is the **reward-programme account whose Hook
+pays out** — not necessarily the token issuer — and defaults to the
+`--ccy-issuer` (the documented example shape). Pass `--issuer` when
+the programme runs from a different account.
+
+Two correctness points the implementation is careful about:
+
+- IOU reward counters live on the **trustline** (`LowReward` /
+  `HighReward`), completely independent of the genesis reward fields
+  on the account. The ~30-day `RewardTime` cooldown is a genesis-only
+  rule: it is **not** consulted for IOU claims, and a recent XAH claim
+  never blocks one. Timing for IOU rewards is defined by the
+  programme's own Hook.
+- You must hold a trustline to the ClaimCurrency issuer, and the claim
+  only succeeds if that issuer actually runs a reward programme —
+  most issuers don't. Claiming against a non-programme issuer fails on
+  the ledger (and, like any `tec` failure, burns the fee).
+
+### Known assets
+
+```bash
+xahau assets
+xahau send --to r… --amount 5 --ccy EURGH          # issuer resolved
+xahau trustline --ccy EURGH --limit 1000            # issuer resolved
+```
+
+A small registry of **verified** IOUs lives in `xahau_common.py`
+(name, currency, issuer, verification date, source). It exists so an
+agent can name a well-known currency without guessing its issuer.
+Seeded with **EURGH** (GateHub Euro, a MiCA electronic money token;
+issuer `rDdaSjBbgCGQQsGRSfMidBMyHbPoeE5KQR`, verified live on Xahau
+mainnet 2026-11-30). Rules: an explicit `--issuer` always wins; an
+unknown currency without an issuer fails closed exactly as before;
+the registry is a lookup convenience, **not** a trust endorsement.
+
+### PriceOracle reads
+
+```bash
+xahau oracle roratatoAYHjnDY5Fhc3uCvDy2Y3oeQQf
+```
+
+Read-only. Prints each Oracle object's provider, asset class,
+last-update time, and every pair's effective price
+(`AssetPrice × 10^-Scale`). Two encoding facts learned from live
+reads: `AssetPrice` arrives as a **hex string** over JSON-RPC, and
+`LastUpdateTime` values align with **Unix** epoch seconds even though
+the docs describe them as Ripple Epoch — the raw value is always
+shown alongside. Accounts without oracles get a plain "no
+PriceOracle objects" answer. (Oracle *publishing* — `OracleSet` /
+`OracleDelete` — is not built; reads only.)
+
+### PWALoader pages
+
+```bash
+xahau pwa-publish --html-file page.html
+xahau pwa [address]
+```
+
+PWALoader lets an account publish a small HTML page (≤ 4096 bytes) on
+the ledger — wallets and apps can render it as the account's page.
+Publishing is an `AccountSet` carrying **only** the `AppLoader`
+field, and the skill is strict about that:
+
+- The builder validates the document client-side against the ledger's
+  own rules (well-formed UTF-8, no forbidden control characters,
+  doctype/`<html>` shape, nothing after `</html>`) and refuses
+  anything the ledger would reject as `temMALFORMED`.
+- The policy shape schema for `AccountSet` permits **only**
+  `AppLoader` beyond the common fields. A proposal — even a re-signed
+  one — that tries to smuggle `SetFlag`, `RegularKey`, `Domain`, or
+  any other account-control field is denied at payload time. This
+  skill will never change account settings other than the AppLoader
+  page.
+- **Fee:** the ledger charges base fee **+ 1 drop per byte** of
+  document and rejects underpayment. The proposer takes
+  `max(generic fee, base fee + bytes)` so a publish never underpays.
+- **Existing policies:** `AccountSet` was added to the default
+  allowlist in v0.3.0. If your `policy.json` predates that, add
+  `"AccountSet"` to its `allowed_tx_types` or publishes will be
+  denied (fail-closed, as designed).
+- **Codec deviation:** xrpl-py 5.2.0's binary codec has no `AppLoader`
+  field, so — like the Xahau-only transaction types — an AppLoader
+  `AccountSet` binds via the canonical-JSON envelope hash rather than
+  a binary blob (same deviation as documented under "The envelope").
+  End-to-end publish through Xaman is **unverified**; the read side
+  (`xahau pwa`) is verified live against a published page.
+- Removing a page (publishing an empty AppLoader) is not built yet.
 
 ## Setup
 

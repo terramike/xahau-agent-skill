@@ -78,6 +78,13 @@ point. Full walkthrough: [`QUICKSTART.md`](QUICKSTART.md).
 
 - **Payments** (`xahau send`) and multi-asset **Remit**
 - **Trustlines**, **URIToken** mint/buy/burn, monthly **ClaimReward**
+  (XAH genesis reward **and IOU reward programmes**)
+- **Known assets** (`xahau assets`): send/trustline resolve verified
+  issuers by currency — seeded with EURGH (GateHub Euro)
+- **PriceOracle reads** (`xahau oracle`): pairs, prices, providers
+- **PWALoader pages** (`xahau pwa-publish` / `xahau pwa`): publish a
+  ≤4 KB HTML page on your account — AppLoader-only `AccountSet`, and
+  the policy schema rejects every other account-setting field
 - **Burn2Mint Import** (Xahau-side; the XRPL burn stays manual)
 - **Hook awareness**: inspect installed Hooks, refuse blind sends into
   Hook-guarded destinations, diagnose `tecHOOK_REJECTED`
