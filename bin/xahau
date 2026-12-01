@@ -568,6 +568,83 @@ def cmd_hook(args):
                       f"({C.drops_to_xah(integer)} XAH if this Hook uses drops)")
 
 
+def parse_oracle_price(raw, scale):
+    """Effective PriceOracle price: AssetPrice x 10^-Scale.
+
+    xahaud serializes AssetPrice as a HEX string over JSON-RPC
+    (live-verified: "e92dc" at scale 6 = XRP/USD 0.9551, matching the
+    market at read time); integer values pass through. Returns None
+    when the pair carries no price yet or the value is unreadable.
+    """
+    if raw is None or scale is None:
+        return None
+    try:
+        v = int(raw, 16) if isinstance(raw, str) else int(raw)
+        return Decimal(v) / (Decimal(10) ** int(scale))
+    except (ValueError, TypeError, ArithmeticError):
+        return None
+
+
+def _hex_text(h):
+    """Decode a hex blob field (Provider / AssetClass) to text."""
+    if not h:
+        return None
+    try:
+        return bytes.fromhex(h).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return None
+
+
+def format_oracle_object(obj):
+    """Human lines for one Oracle ledger object."""
+    lines = []
+    if obj.get("OracleDocumentID") is not None:
+        lines.append(f"oracle document: {obj['OracleDocumentID']}")
+    provider = _hex_text(obj.get("Provider"))
+    lines.append(f"provider: {provider or obj.get('Provider', '?')}")
+    aclass = _hex_text(obj.get("AssetClass"))
+    if aclass:
+        lines.append(f"asset class: {aclass}")
+    lut = obj.get("LastUpdateTime")
+    if lut is not None:
+        # The docs call LastUpdateTime a Ripple Epoch timestamp, but
+        # live values align with Unix epoch seconds (see SPIKES.md) —
+        # display the Unix interpretation and always show the raw value.
+        when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(int(lut)))
+        lines.append(f"last update: {when} (raw {lut})")
+    for entry in obj.get("PriceDataSeries", []):
+        pd = entry.get("PriceData", {})
+        base = C.display_currency(str(pd.get("BaseAsset", "?")))
+        quote = C.display_currency(str(pd.get("QuoteAsset", "?")))
+        price = parse_oracle_price(pd.get("AssetPrice"), pd.get("Scale"))
+        if price is None:
+            lines.append(f"  {base}/{quote}: (no price published)")
+        else:
+            lines.append(f"  {base}/{quote}: "
+                         f"{format(price.normalize(), 'f')}")
+    return lines
+
+
+def cmd_oracle(args):
+    """Read PriceOracle objects published by an account (read-only)."""
+    addr = args.address or CFG.get("address")
+    if not addr:
+        sys.exit("No address. Pass one or run `xahau setup`.")
+    if not C.is_valid_classic_address(addr):
+        sys.exit(f"not a valid Xahau address: {addr!r}")
+    r = rpc("account_objects", [{"account": addr, "type": "oracle",
+                                 "ledger_index": "validated"}])
+    objects = [o for o in r.get("account_objects", [])
+               if o.get("LedgerEntryType") == "Oracle"]
+    if not objects:
+        print(f"no PriceOracle objects on {addr}")
+        return
+    print(f"{len(objects)} PriceOracle object(s) on {addr}")
+    for obj in objects:
+        for ln in format_oracle_object(obj):
+            print(ln)
+
+
 def cmd_network(args):
     r = rpc("server_info", [{}])
     info = r.get("info", {})
@@ -825,6 +902,9 @@ def main():
     s.add_argument("--limit", type=int, default=10)
     s = sub.add_parser("offers"); s.add_argument("address", nargs="?")
     s = sub.add_parser("hook"); s.add_argument("address", nargs="?")
+    s = sub.add_parser("oracle",
+                       help="read an account's PriceOracle objects")
+    s.add_argument("address", nargs="?")
     s = sub.add_parser("network")
     s = sub.add_parser("reconcile"); s.add_argument("--hash", required=True)
 
@@ -891,7 +971,8 @@ def main():
     CFG = load_config()
     {"setup": cmd_setup, "init-policy": cmd_init_policy,
      "balance": cmd_balance, "quote": cmd_quote, "offers": cmd_offers,
-     "hook": cmd_hook, "network": cmd_network, "reconcile": cmd_reconcile,
+     "hook": cmd_hook, "oracle": cmd_oracle, "network": cmd_network,
+     "reconcile": cmd_reconcile,
      "send": cmd_send, "trustline": cmd_trustline, "remit": cmd_remit,
      "assets": cmd_assets,
      "claim": cmd_claim, "uritoken-mint": cmd_uritoken_mint,

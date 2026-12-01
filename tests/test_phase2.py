@@ -216,6 +216,67 @@ check("assets command lists EURGH with its issuer",
 X.C.destination_hook_count = _hooked
 X.CFG, X.propose = _REAL_CFG, _REAL_PROPOSE
 
+# ================= Item 3: PriceOracle read =================
+
+# Fixture shape recorded from a live mainnet read (One Xahau oracle):
+# AssetPrice arrives as a HEX string over JSON-RPC.
+ORACLE_OBJ = {
+    "LedgerEntryType": "Oracle",
+    "Owner": ISS,
+    "Provider": "6F6E65786168",        # "onexah"
+    "AssetClass": "63757272656E6379",  # "currency"
+    "LastUpdateTime": 1796096551,
+    "PriceDataSeries": [
+        {"PriceData": {"BaseAsset": "XAH", "QuoteAsset": "USD",
+                       "AssetPrice": "6f18", "Scale": 6}},
+        {"PriceData": {"BaseAsset": "XRP", "QuoteAsset": "USD",
+                       "AssetPrice": "e92dc", "Scale": 6}},
+        {"PriceData": {"BaseAsset": "EVR", "QuoteAsset": "USD"}},
+    ],
+}
+
+check("oracle price parses hex-string AssetPrice (XAH/USD)",
+      X.parse_oracle_price("6f18", 6) == Decimal("0.02844"))
+check("oracle price parses hex-string AssetPrice (XRP/USD)",
+      X.parse_oracle_price("e92dc", 6) == Decimal("0.9551"))
+check("oracle price accepts an integer AssetPrice",
+      X.parse_oracle_price(493, 2) == Decimal("4.93"))
+check("oracle price is None when the pair has no price yet",
+      X.parse_oracle_price(None, 6) is None)
+check("oracle price is None on garbage input",
+      X.parse_oracle_price("zz", 6) is None)
+
+_lines = X.format_oracle_object(ORACLE_OBJ)
+_text = "\n".join(_lines)
+check("oracle format decodes the provider blob",
+      "provider: onexah" in _text)
+check("oracle format decodes the asset class blob",
+      "asset class: currency" in _text)
+check("oracle format prints human prices",
+      "XAH/USD: 0.02844" in _text and "XRP/USD: 0.9551" in _text)
+check("oracle format marks unpublished pairs",
+      "EVR/USD: (no price published)" in _text)
+check("oracle format shows the last update time",
+      "last update:" in _text and "1796096551" in _text)
+
+_REAL_XRPC = X.rpc
+X.CFG = {"network": "xahau-mainnet"}
+X.rpc = lambda method, params=None: {"account_objects": []}
+_buf = io.StringIO()
+with contextlib.redirect_stdout(_buf):
+    X.cmd_oracle(types.SimpleNamespace(address=ISS))
+check("oracle command says plainly when an account has no oracles",
+      "no PriceOracle objects" in _buf.getvalue())
+
+X.rpc = lambda method, params=None: {"account_objects": [ORACLE_OBJ]}
+_buf = io.StringIO()
+with contextlib.redirect_stdout(_buf):
+    X.cmd_oracle(types.SimpleNamespace(address=ISS))
+check("oracle command prints the account's pairs",
+      "XAH/USD: 0.02844" in _buf.getvalue())
+X.rpc = _REAL_XRPC
+X.CFG = _REAL_CFG
+
 fails = [n for n, ok in PASS if not ok]
 print(f"\n{len(PASS) - len(fails)}/{len(PASS)} passed")
 sys.exit(1 if fails else 0)

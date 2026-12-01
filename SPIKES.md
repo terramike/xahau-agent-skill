@@ -65,8 +65,8 @@ API page; live mainnet reads (this spike).
   RVN/USD) and an "earth" doc (CO2/PPM, SST/DGC, …). Provider hex
   decodes to `onexah`.
 - **Encoding quirk (live-observed):** over this JSON-RPC, `AssetPrice`
-  arrives as a **hex string** (e.g. `"e92dc"` = 955644, scale 6 →
-  XRP/USD 0.955644 — matching XRP's real price at probe time; CO2
+  arrives as a **hex string** (e.g. `"e92dc"` = 955100, scale 6 →
+  XRP/USD 0.9551 — matching XRP's real price at probe time; CO2
   `"a7a3"` scale 2 → 429.15 ppm also matches reality). The reader
   parses string prices as hex, integers as-is.
 - **Timestamp discrepancy (recorded, live wins):** the Oracle docs page
