@@ -23,7 +23,7 @@
 
 ## Related
 
-- [xahau-hooks-skill](https://github.com/terramike/xahau-hooks-skill) — companion Hooks skill: inspect, verify and explain Hooks on any account
+- [xahau-hooks-skill](https://github.com/terramike/xahau-hooks-skill) — companion Hooks skill: inspect, verify and explain Hooks on any account; it also publishes the known-hooks registry as fetchable JSON (registry.json, schema xahau-known-hooks/1)
 - [xahau-hooks-dev](https://github.com/XRPDomains/xahau-hooks-dev) — XRPDomains' Hook development skill
 - [xrpl-muse-skill](https://github.com/terramike/xrpl-muse-skill) — the XRPL sibling skill
 - [Hooks Builder](https://builder.xahau.network) — official browser IDE for Hooks (testnet)
