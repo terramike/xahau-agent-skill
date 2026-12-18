@@ -1,5 +1,7 @@
 # Xahau Agent Skill
 
+> The book (both Xahau skills, the registry, the guides): https://terramike369.gitbook.io/xahau-hooks
+>
 > An Agent Skill for the Xahau network: read accounts and propose payments, Balance Reward claims (XAH and IOU), Remits, URIToken operations and PWA publishes as signed-by-phone Xaman payloads. Propose-only by design: the skill never holds seeds and never signs; the user's Xaman tap is the security boundary.
 
 ## Overview

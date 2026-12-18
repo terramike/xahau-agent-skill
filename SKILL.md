@@ -432,6 +432,9 @@ destination); a clean `tesSUCCESS` confirmation is still pending.
 
 ## Related skills and resources
 
+- The book: Xahau, Built in the Open (https://terramike369.gitbook.io/xahau-hooks) — both
+  skills, the known-hooks registry and the guides.
+
 - Companion: xahau-hooks-skill
   (https://github.com/terramike/xahau-hooks-skill) — inspect, verify
   and explain Hooks on any account. This skill never installs Hooks.

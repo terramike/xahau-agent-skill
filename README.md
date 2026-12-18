@@ -114,6 +114,9 @@ propose → payload → phone tap → validated `tesSUCCESS`
 
 ## Related work
 
+- [Xahau, Built in the Open](https://terramike369.gitbook.io/xahau-hooks) — the book: both Xahau
+  skills, the known-hooks registry and the guides, on GitBook.
+
 - [xahau-hooks-skill](https://github.com/terramike/xahau-hooks-skill)
   — the companion Hooks skill: inspect, verify and explain the Hooks
   installed on any Xahau account against a registry of known Hooks.
