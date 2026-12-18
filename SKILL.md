@@ -429,3 +429,15 @@ destination); a clean `tesSUCCESS` confirmation is still pending.
 - `tests/test_validation.py` — outcome validation, fee-only failure
   accounting, lifecycle tests (no network, no real addresses)
 - `PLAN.md` — the full build plan and locked decisions
+
+## Related skills and resources
+
+- Companion: xahau-hooks-skill
+  (https://github.com/terramike/xahau-hooks-skill) — inspect, verify
+  and explain Hooks on any account. This skill never installs Hooks.
+- Development: XRPDomains' xahau-hooks-dev
+  (https://github.com/XRPDomains/xahau-hooks-dev).
+- XRPL sibling: xrpl-muse-skill
+  (https://github.com/terramike/xrpl-muse-skill).
+- Official: Hooks Builder (https://builder.xahau.network), Hooks
+  docs (https://xahau.network/docs/hooks/).

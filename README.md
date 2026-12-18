@@ -112,6 +112,24 @@ propose → payload → phone tap → validated `tesSUCCESS`
 ([`9BB40E4F…00CF`](https://xahauexplorer.com/tx/9BB40E4FB19A01CC01089671224506E875582B3DF6B586147B4612B5538C00CF),
 0.1 XAH, fee 0.015 XAH, ledger 26055772).
 
+## Related work
+
+- [xahau-hooks-skill](https://github.com/terramike/xahau-hooks-skill)
+  — the companion Hooks skill: inspect, verify and explain the Hooks
+  installed on any Xahau account against a registry of known Hooks.
+  This skill never installs Hooks; the companion is how you check
+  them.
+- [xahau-hooks-dev](https://github.com/XRPDomains/xahau-hooks-dev)
+  (XRPDomains) — a deep Hook development skill (scaffolding, mock
+  runtime, guard diagnostics, artifact provenance).
+- [xrpl-muse-skill](https://github.com/terramike/xrpl-muse-skill)
+  — the XRPL sibling of this skill, same propose → approve → sign
+  discipline on the XRP Ledger.
+- [Hooks Builder](https://builder.xahau.network) — the official
+  browser IDE for developing Hooks on testnet.
+- [Xahau Hooks docs](https://xahau.network/docs/hooks/) — the
+  official documentation.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
