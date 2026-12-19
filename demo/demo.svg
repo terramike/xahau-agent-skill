@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="953" height="950" viewBox="0 0 953 950" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13">
+<style>
+  .ln { opacity: 0; animation: appear .01s linear forwards; white-space: pre; }
+  @keyframes appear { to { opacity: 1; } }
+  .cmd { fill: #e6edf3; font-weight: 600; }
+  .out { fill: #9da7b1; }
+</style>
+<rect width="953" height="950" rx="8" fill="#0d1117"/>
+<rect width="953" height="30" rx="8" fill="#161b22"/>
+<circle cx="18" cy="15" r="5.5" fill="#ff5f57"/><circle cx="38" cy="15" r="5.5" fill="#febc2e"/><circle cx="58" cy="15" r="5.5" fill="#28c840"/>
+<text x="476" y="19" text-anchor="middle" fill="#9da7b1" font-size="12">xahau-agent-skill — propose ceremony (testnet, recorded live)</text>
+<text class="ln cmd" x="16" y="60" style="animation-delay:0.00s">$ echo 'Xahau Agent Skill - the propose ceremony (testnet, live commands)'</text>
+<text class="ln out" x="16" y="78" style="animation-delay:0.01s">Xahau Agent Skill - the propose ceremony (testnet, live commands)</text>
+<text class="ln cmd" x="16" y="96" style="animation-delay:0.01s">$ export XAHAU_DATA_DIR=/tmp/xahau-cast-7QE8</text>
+<text class="ln cmd" x="16" y="115" style="animation-delay:0.36s">$ export VIRTUAL_ENV_DISABLE_PROMPT=1</text>
+<text class="ln cmd" x="16" y="134" style="animation-delay:0.71s">$ source /tmp/xahau-venv/bin/activate</text>
+<text class="ln cmd" x="16" y="152" style="animation-delay:1.06s">$ python3 bin/xahau setup --address rnyzrnf8yKecAjoF7Q9eEomrDfG9HRpeFk --network xahau-testnet</text>
+<text class="ln out" x="16" y="170" style="animation-delay:1.48s">wrote /tmp/xahau-cast-7QE8/config.json: {'address': 'rnyzrnf8yKecAjoF7Q9eEomrDfG9HRpeFk', 'network': 'xahau-testnet'}…</text>
+<text class="ln cmd" x="16" y="189" style="animation-delay:1.49s">$ python3 bin/xahau balance</text>
+<text class="ln out" x="16" y="208" style="animation-delay:3.08s">XAH: 1000 (reserve locked: 1.2 XAH over 1 objects)</text>
+<text class="ln cmd" x="16" y="226" style="animation-delay:4.01s">$ python3 bin/xahau init-policy</text>
+<text class="ln out" x="16" y="244" style="animation-delay:4.42s">wrote /tmp/xahau-cast-7QE8/policy.json (0600). Review it, then add:</text>
+<text class="ln out" x="16" y="263" style="animation-delay:4.42s">  - spend_limits for every asset you will move (fail-closed)</text>
+<text class="ln out" x="16" y="282" style="animation-delay:4.42s">  - destination_allowlist entries (empty = no payments)</text>
+<text class="ln out" x="16" y="300" style="animation-delay:4.42s">  - network_lock stays 'xahau-testnet' until you deliberately opt in</text>
+<text class="ln cmd" x="16" y="318" style="animation-delay:4.43s">$ python3 -c "import json,os; p=os.environ['XAHAU_DATA_DIR']+'/policy.json'; d=json.load(open(p)); d['destination_all…</text>
+<text class="ln out" x="16" y="337" style="animation-delay:4.80s">destination_allowlist: ['rfH3iRfCC8ZaoL6gKEvharK95pDuPPTL86']</text>
+<text class="ln cmd" x="16" y="356" style="animation-delay:4.81s">$ python3 bin/xahau send --to rfH3iRfCC8ZaoL6gKEvharK95pDuPPTL86 --amount 0.1 --ccy XAH</text>
+<text class="ln out" x="16" y="374" style="animation-delay:10.99s">============================================================</text>
+<text class="ln out" x="16" y="392" style="animation-delay:10.99s">PROPOSAL — review carefully. Nothing has been submitted.</text>
+<text class="ln out" x="16" y="411" style="animation-delay:10.99s">============================================================</text>
+<text class="ln out" x="16" y="430" style="animation-delay:10.99s">  network:  xahau-testnet (NetworkID 21338)</text>
+<text class="ln out" x="16" y="448" style="animation-delay:10.99s">  account:  rnyzrnf8yKecAjoF7Q9eEomrDfG9HRpeFk</text>
+<text class="ln out" x="16" y="466" style="animation-delay:10.99s">  action:   send</text>
+<text class="ln out" x="16" y="485" style="animation-delay:10.99s">  amount:   0.1 XAH</text>
+<text class="ln out" x="16" y="504" style="animation-delay:10.99s">  to:       rfH3iRfC…TL86</text>
+<text class="ln out" x="16" y="522" style="animation-delay:10.99s">  dest tag: NONE</text>
+<text class="ln out" x="16" y="540" style="animation-delay:10.99s">  fee:      0.015 XAH</text>
+<text class="ln out" x="16" y="559" style="animation-delay:10.99s">  sequence: 849764051</text>
+<text class="ln out" x="16" y="578" style="animation-delay:10.99s">  last_ledger: 15063533</text>
+<text class="ln out" x="16" y="596" style="animation-delay:10.99s">============================================================</text>
+<text class="ln out" x="16" y="614" style="animation-delay:10.99s">proposal hash: 931e9aeb123d1e039ba69a59d7d59a6f2bd388d39f7e340e58038bee4f19287e</text>
+<text class="ln out" x="16" y="633" style="animation-delay:10.99s"></text>
+<text class="ln out" x="16" y="652" style="animation-delay:10.99s">A HUMAN must review the hash above, then run:</text>
+<text class="ln out" x="16" y="670" style="animation-delay:10.99s">  xahau-payload send --hash 931e9aeb123d1e03</text>
+<text class="ln out" x="16" y="688" style="animation-delay:10.99s">  (you will scan a QR code and approve the tap in Xaman)</text>
+<text class="ln out" x="16" y="707" style="animation-delay:10.99s"></text>
+<text class="ln out" x="16" y="726" style="animation-delay:10.99s">Full autofilled transaction saved to:</text>
+<text class="ln out" x="16" y="744" style="animation-delay:10.99s">  /tmp/xahau-cast-7QE8/proposals/931e9aeb123d1e039ba69a59d7d59a6f2bd388d39f7e340e58038bee4f19287e.json</text>
+<text class="ln cmd" x="16" y="762" style="animation-delay:11.06s">$ echo</text>
+<text class="ln out" x="16" y="781" style="animation-delay:11.41s"></text>
+<text class="ln cmd" x="16" y="800" style="animation-delay:11.41s">$ echo 'That is a PROPOSAL - hash-bound, unsigned, unsubmitted.'</text>
+<text class="ln out" x="16" y="818" style="animation-delay:11.76s">That is a PROPOSAL - hash-bound, unsigned, unsubmitted.</text>
+<text class="ln cmd" x="16" y="836" style="animation-delay:11.76s">$ echo 'The human step comes next: xahau-payload turns an approved hash into a Xaman'</text>
+<text class="ln out" x="16" y="855" style="animation-delay:12.11s">The human step comes next: xahau-payload turns an approved hash into a Xaman</text>
+<text class="ln cmd" x="16" y="874" style="animation-delay:12.11s">$ echo 'sign request, and the wallet owner taps on their phone. No tap, no transaction.'</text>
+<text class="ln out" x="16" y="892" style="animation-delay:12.46s">sign request, and the wallet owner taps on their phone. No tap, no transaction.</text>
+<text class="ln cmd" x="16" y="910" style="animation-delay:12.46s">$ echo 'Proven on mainnet: tx 9BB40E4F...C00CF - propose, payload, phone tap, tesSUCCESS.'</text>
+<text class="ln out" x="16" y="929" style="animation-delay:12.81s">Proven on mainnet: tx 9BB40E4F...C00CF - propose, payload, phone tap, tesSUCCESS.</text>
+</svg>

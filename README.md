@@ -125,6 +125,19 @@ propose → payload → phone tap → validated `tesSUCCESS`
 ([`9BB40E4F…00CF`](https://xahauexplorer.com/tx/9BB40E4FB19A01CC01089671224506E875582B3DF6B586147B4612B5538C00CF),
 0.1 XAH, fee 0.015 XAH, ledger 26055772).
 
+## Watch it work
+
+The propose ceremony, recorded live on testnet with the real CLI —
+setup, a balance read, the fail-closed policy, and a hash-bound
+proposal. It stops where the skill stops: at the proposal. The tap
+is yours.
+
+![The propose ceremony](demo/demo.svg)
+
+The same session as an asciinema cast: [`demo/demo.cast`](demo/demo.cast)
+(`asciinema play demo/demo.cast`). How it was recorded:
+[`demo/README.md`](demo/README.md).
+
 ## Related work
 
 - [Xahau, Built in the Open](https://terramike369.gitbook.io/xahau-hooks) — the book: both Xahau
