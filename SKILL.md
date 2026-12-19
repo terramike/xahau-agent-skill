@@ -3,7 +3,7 @@ name: xahau
 description: Interact with the Xahau network — payments, trustlines, Hooks, xMerch, and the monthly XAH ClaimReward — with a propose → Xaman payload → phone-tap safety boundary. No seed ever touches the skill.
 ---
 
-# Xahau Agent Skill v0.3.1
+# Xahau Agent Skill v0.3.2
 
 *Formerly xahau-muse-skill (renamed in v0.2.0 — the skill works with any
 agent that has a terminal, not just Muse).*
@@ -16,7 +16,7 @@ There is **no local seed and no private key anywhere in this skill**.
 Signing happens in the Xaman wallet on your phone via a sign-request
 payload. That tap is the real approval.
 
-## Architecture: propose → review → payload → phone tap (v0.3.1)
+## Architecture: propose → review → payload → phone tap (v0.3.2)
 
 Two programs. The agent only ever runs the first.
 
@@ -429,6 +429,37 @@ destination); a clean `tesSUCCESS` confirmation is still pending.
 - `tests/test_validation.py` — outcome validation, fee-only failure
   accounting, lifecycle tests (no network, no real addresses)
 - `PLAN.md` — the full build plan and locked decisions
+
+## One Xahau via MCP (companion surface)
+
+[One Xahau](https://onexah.io) is the hook-powered DeFi ecosystem on
+Xahau (AMM, lending, perps, Protocol X DAO, Vortex, raven staking),
+and it exposes an MCP server at `https://onexah.io/mcp` built on the
+same doctrine as this skill: **the agent can never sign, send, or move
+anything** — with the trade scope it can only *draft* transactions,
+each returned as a Xaman sign link for the owner's phone tap. This
+skill covers the base layer (payments, Remit, trustlines, URITokens,
+ClaimReward); the MCP covers the DeFi layer. The full guide — tool
+catalog (47 tools: 17 read, 30 draft), connection recipes, liquidation
+economics, and the agent safety rules — is [`ONEXAH.md`](ONEXAH.md).
+The load-bearing rules, inline:
+
+- **Your client allowlist is the real boundary.** A connection
+  requested with the `read` scope was issued a grant reporting
+  `read` + `trade` (verified live 2026-12-19). Block every tool you
+  have not deliberately approved, client-side.
+- **Read → draft → tap → verify.** Numbers only from the tools, at
+  call time; a draft is a pending sign request, never a trade, until
+  `onexah_tx_status` shows the validated result and its Hook return
+  strings.
+- **Liquidations are permissionless and pay the liquidator 5.0% of
+  the position's margin** (perps; the rest goes to the LP pool and the
+  DAO). `onexah_liquidatable_positions` is the board;
+  `onexah_liquidate` is the draft. Never draft against your own
+  operator's position — warn instead.
+- Keys and tokens stay in the vault: OAuth through the host's
+  connector flow, or Profile → AI key links through a secret store —
+  never in chat, files, or logs.
 
 ## Related skills and resources
 

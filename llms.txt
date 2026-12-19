@@ -9,6 +9,7 @@
 - Repository: https://github.com/terramike/xahau-agent-skill
 - Skill file: [SKILL.md](SKILL.md) — the full operator manual
 - Quickstart: [QUICKSTART.md](QUICKSTART.md) — one page, first payment
+- One Xahau guide: [ONEXAH.md](ONEXAH.md) — the DeFi companion: MCP tool catalog, liquidation economics, agent safety rules
 - Plan and design record: [PLAN.md](PLAN.md)
 
 ## Capabilities
@@ -26,6 +27,7 @@
 ## Related
 
 - [xahau-hooks-skill](https://github.com/terramike/xahau-hooks-skill) — companion Hooks skill: inspect, verify and explain Hooks on any account; it also publishes the known-hooks registry as fetchable JSON (registry.json, schema xahau-known-hooks/1)
+- [One Xahau](https://onexah.io) — hook-powered DeFi on Xahau (AMM, lending, perps, DAO) with an agent-native MCP server at https://onexah.io/mcp — read state, draft actions as Xaman sign links, never signs; see ONEXAH.md in this repo for the full guide
 - [xahau-hooks-dev](https://github.com/XRPDomains/xahau-hooks-dev) — XRPDomains' Hook development skill
 - [xrpl-muse-skill](https://github.com/terramike/xrpl-muse-skill) — the XRPL sibling skill
 - [Hooks Builder](https://builder.xahau.network) — official browser IDE for Hooks (testnet)

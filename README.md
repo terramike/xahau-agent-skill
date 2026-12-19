@@ -89,6 +89,11 @@ point. Full walkthrough: [`QUICKSTART.md`](QUICKSTART.md).
 - **Hook awareness**: inspect installed Hooks, refuse blind sends into
   Hook-guarded destinations, diagnose `tecHOOK_REJECTED`
 - **xMerch**: browse public storefronts, pay via official checkout
+- **One Xahau DeFi via MCP** (guide: [`ONEXAH.md`](ONEXAH.md)): read
+  the whole One Xahau protocol — AMM, lending, perps, DAO — through
+  its MCP server, and draft any action as a Xaman sign link under the
+  same never-sign doctrine, including the permissionless liquidation
+  board (liquidator earns 5.0% of margin)
 
 ## What it won't do
 
@@ -103,6 +108,8 @@ point. Full walkthrough: [`QUICKSTART.md`](QUICKSTART.md).
 
 - [`QUICKSTART.md`](QUICKSTART.md) — one page, first payment
 - [`SKILL.md`](SKILL.md) — the full operator manual
+- [`ONEXAH.md`](ONEXAH.md) — One Xahau via MCP: the DeFi companion
+  guide (tool catalog, liquidations, agent safety rules)
 - [`PLAN.md`](PLAN.md) — design decisions and build history
 
 ## Proven on mainnet
