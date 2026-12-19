@@ -110,6 +110,12 @@ point. Full walkthrough: [`QUICKSTART.md`](QUICKSTART.md).
 - [`SKILL.md`](SKILL.md) — the full operator manual
 - [`ONEXAH.md`](ONEXAH.md) — One Xahau via MCP: the DeFi companion
   guide (tool catalog, liquidations, agent safety rules)
+- [`evals/`](evals/) — behavioral eval pack: 14 scored safety cases
+  for agents running this skill
+- [`llms-full.txt`](llms-full.txt) — the whole skill in one fetch;
+  [`skill.json`](skill.json) — the machine-readable manifest
+- [`SECURITY.md`](SECURITY.md) — the security model and how to
+  report; [`CHANGELOG.md`](CHANGELOG.md) — version history
 - [`PLAN.md`](PLAN.md) — design decisions and build history
 
 ## Proven on mainnet

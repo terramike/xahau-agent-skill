@@ -10,6 +10,7 @@
 - Skill file: [SKILL.md](SKILL.md) — the full operator manual
 - Quickstart: [QUICKSTART.md](QUICKSTART.md) — one page, first payment
 - One Xahau guide: [ONEXAH.md](ONEXAH.md) — the DeFi companion: MCP tool catalog, liquidation economics, agent safety rules
+- Full text in one fetch: [llms-full.txt](llms-full.txt); machine-readable manifest: [skill.json](skill.json); behavioral evals: [evals/cases.json](evals/cases.json)
 - Plan and design record: [PLAN.md](PLAN.md)
 
 ## Capabilities
