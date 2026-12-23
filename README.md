@@ -93,7 +93,8 @@ point. Full walkthrough: [`QUICKSTART.md`](QUICKSTART.md).
   the whole One Xahau protocol — AMM, lending, perps, DAO — through
   its MCP server, and draft any action as a Xaman sign link under the
   same never-sign doctrine, including the permissionless liquidation
-  board (liquidator earns 5.0% of margin)
+  board (liquidator earns up to 5.0% of margin — sometimes zero;
+  see ONEXAH.md)
 
 ## What it won't do
 

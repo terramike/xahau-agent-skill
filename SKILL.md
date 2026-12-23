@@ -452,9 +452,9 @@ The load-bearing rules, inline:
   call time; a draft is a pending sign request, never a trade, until
   `onexah_tx_status` shows the validated result and its Hook return
   strings.
-- **Liquidations are permissionless and pay the liquidator 5.0% of
-  the position's margin** (perps; the rest goes to the LP pool and the
-  DAO). `onexah_liquidatable_positions` is the board;
+- **Liquidations are permissionless and pay the liquidator up to
+  5.0% of margin (sometimes zero — see ONEXAH.md)** (perps; the rest
+  goes to the LP pool and the DAO). `onexah_liquidatable_positions` is the board;
   `onexah_liquidate` is the draft. Never draft against your own
   operator's position — warn instead.
 - Keys and tokens stay in the vault: OAuth through the host's

@@ -458,9 +458,9 @@ The load-bearing rules, inline:
   call time; a draft is a pending sign request, never a trade, until
   `onexah_tx_status` shows the validated result and its Hook return
   strings.
-- **Liquidations are permissionless and pay the liquidator 5.0% of
-  the position's margin** (perps; the rest goes to the LP pool and the
-  DAO). `onexah_liquidatable_positions` is the board;
+- **Liquidations are permissionless and pay the liquidator up to
+  5.0% of margin (sometimes zero — see ONEXAH.md)** (perps; the rest
+  goes to the LP pool and the DAO). `onexah_liquidatable_positions` is the board;
   `onexah_liquidate` is the draft. Never draft against your own
   operator's position — warn instead.
 - Keys and tokens stay in the vault: OAuth through the host's
@@ -709,14 +709,23 @@ counterparty to every position. Terms as shown live on 2026-12-19:
 - There is **no insurance fund**. The pool itself is the backstop, and
   position size is capped relative to the pool.
 - **Liquidation is permissionless.** Anyone can liquidate an
-  underwater position. **The liquidator earns 5.0% of the position's
-  margin; the rest goes to the LP pool and the DAO.**
+  underwater position. The protocol's stated liquidator cut is
+  **5.0% of the position's margin**, with the rest going to the LP
+  pool and the DAO — but treat that as a ceiling, not a promise.
+  In the reference deployment's first five signed liquidations
+  (2026-12-22), three paid exactly 5% of margin and two paid
+  nothing, all five validating tesSUCCESS. The board's
+  `estLiquidatorRewardXah` is not a reliable guide either: it
+  understated one payout by more than 3× (10.34 estimated,
+  36.375 paid) and read 0 on two positions that paid in full.
+  Rank targets by **margin** — 5% of margin is the most a
+  liquidation can pay, and a zero estimate can hide a full payout.
 
 So money is made from liquidations three ways:
 
 1. **Be the liquidator (active).** Watch the board, draft the
    liquidation the moment a position crosses its floor, get the human
-   tap, earn 5% of the margin. First valid call wins — it is a speed
+   tap, earn up to 5% of the margin. First valid call wins — it is a speed
    game, which is why agents watch it (see *The liquidation watch*).
 2. **Be the pool (passive).** LP depositors (PLP holders) absorb the
    remainder of every liquidated margin, plus the 1% per-side trading
@@ -765,8 +774,10 @@ pattern generalizes to any pool with a public liquidation board:
 - Poll `onexah_liquidatable_positions` on a fixed interval (15
   minutes in the reference deployment).
 - Dedupe against saved state; alert the human **only on a NEW
-  target**, with product, target wallet, pid/pair, and the tool's
-  estimated reward.
+  target**, with product, target wallet, pid/pair, the position's
+  margin, and the ceiling payout (5% of margin, sometimes zero).
+  Do not lead with the tool's estimated reward — it understates
+  and can read 0 on positions that pay in full.
 - **Exclude your own wallet from drafting.** If the human's own
   position goes underwater, the alert is a warning, never a draft.
 - Optionally **pre-arm the draft** (below) so the alert carries the
